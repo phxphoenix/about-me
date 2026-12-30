@@ -159,6 +159,194 @@ describe("shared Zod contracts", () => {
     ).toBe(false);
   });
 
+  it("validates optional Level-3 tracks, trackId relational integrity, and rich content blocks", () => {
+    const validTrackedTopic = {
+      id: "sql",
+      label: "SQL",
+      summary: "Dialect-organized SQL reference.",
+      subTopics: [
+        {
+          id: "sqlite",
+          label: "SQLite",
+          tracks: [
+            { id: "fundamentals", label: "Fundamentals" },
+            { id: "beyond-the-basics", label: "Beyond the Basics" },
+          ],
+        },
+        {
+          id: "postgres-sql",
+          label: "Postgres SQL",
+        },
+      ],
+      entries: [
+        {
+          id: "sqlite-f-ranking",
+          subTopicId: "sqlite",
+          trackId: "fundamentals",
+          leadIn: "Compare `ROW_NUMBER()`, `RANK()`, and `DENSE_RANK()`",
+          language: "sql",
+          blocks: [
+            {
+              type: "paragraph",
+              text: "Use `OVER (ORDER BY score DESC)` to rank rows.",
+            },
+            {
+              type: "subheading",
+              text: "Output comparison",
+            },
+            {
+              type: "list",
+              items: ["`ROW_NUMBER()` assigns unique sequential numbers."],
+            },
+            {
+              type: "table",
+              caption: "Ranking behavior on ties",
+              headers: ["Function", "Tie behavior"],
+              rows: [
+                ["ROW_NUMBER()", "1, 2, 3"],
+                ["RANK()", "1, 1, 3"],
+              ],
+            },
+            {
+              type: "code",
+              label: "Ranking query",
+              rawSnippet: "SELECT ROW_NUMBER() OVER (ORDER BY score DESC) FROM scores;",
+            },
+          ],
+          tags: ["window", "ranking"],
+        },
+      ],
+    };
+
+    // Valid tracked sub-topic with block-only entry (no legacy lines/rawSnippet)
+    expect(KnowledgeTopicSchema.safeParse(validTrackedTopic).success).toBe(true);
+
+    // Rejects missing trackId on tracked sub-topic
+    const { trackId: _omittedTrackId, ...entryWithoutTrack } =
+      validTrackedTopic.entries[0]!;
+    void _omittedTrackId;
+    expect(
+      KnowledgeTopicSchema.safeParse({
+        ...validTrackedTopic,
+        entries: [entryWithoutTrack],
+      }).success
+    ).toBe(false);
+
+    // Rejects unknown trackId on tracked sub-topic
+    expect(
+      KnowledgeTopicSchema.safeParse({
+        ...validTrackedTopic,
+        entries: [
+          { ...validTrackedTopic.entries[0], trackId: "nonexistent-track" },
+        ],
+      }).success
+    ).toBe(false);
+
+    // Rejects stray trackId on untracked sub-topic
+    expect(
+      KnowledgeTopicSchema.safeParse({
+        ...validTrackedTopic,
+        entries: [
+          {
+            ...validTrackedTopic.entries[0],
+            id: "pg-stray-track",
+            subTopicId: "postgres-sql",
+            trackId: "fundamentals",
+          },
+        ],
+      }).success
+    ).toBe(false);
+
+    // Rejects duplicate track.id within a sub-topic
+    expect(
+      KnowledgeTopicSchema.safeParse({
+        ...validTrackedTopic,
+        subTopics: [
+          {
+            id: "sqlite",
+            label: "SQLite",
+            tracks: [
+              { id: "fundamentals", label: "Fundamentals" },
+              { id: "fundamentals", label: "Duplicate Track" },
+            ],
+          },
+        ],
+      }).success
+    ).toBe(false);
+
+    // Rejects mismatched table row cell count
+    expect(
+      KnowledgeTopicSchema.safeParse({
+        ...validTrackedTopic,
+        entries: [
+          {
+            ...validTrackedTopic.entries[0],
+            blocks: [
+              {
+                type: "table",
+                headers: ["Col A", "Col B"],
+                rows: [["only-one-cell"]],
+              },
+            ],
+          },
+        ],
+      }).success
+    ).toBe(false);
+
+    // Rejects empty entry with neither legacy lines+rawSnippet nor blocks
+    expect(
+      KnowledgeTopicSchema.safeParse({
+        ...validTrackedTopic,
+        entries: [
+          {
+            id: "empty-entry",
+            subTopicId: "sqlite",
+            trackId: "fundamentals",
+            leadIn: "Missing body",
+            language: "sql",
+            tags: [],
+          },
+        ],
+      }).success
+    ).toBe(false);
+
+    // Rejects partial legacy code (rawSnippet without lines)
+    expect(
+      KnowledgeTopicSchema.safeParse({
+        ...validTrackedTopic,
+        entries: [
+          {
+            id: "partial-legacy",
+            subTopicId: "sqlite",
+            trackId: "fundamentals",
+            leadIn: "Missing lines",
+            language: "sql",
+            rawSnippet: "SELECT 1;",
+            tags: [],
+          },
+        ],
+      }).success
+    ).toBe(false);
+
+    // Rejects partial legacy code (lines without rawSnippet)
+    expect(
+      KnowledgeTopicSchema.safeParse({
+        ...validTrackedTopic,
+        entries: [
+          {
+            id: "partial-legacy-lines",
+            subTopicId: "sqlite",
+            trackId: "fundamentals",
+            leadIn: "Missing rawSnippet",
+            language: "sql",
+            lines: [{ tokens: [{ kind: "keyword", value: "SELECT" }] }],
+            tags: [],
+          },
+        ],
+      }).success
+    ).toBe(false);
+  });
+
   it("exposes ProfileDataSchema, SkillsPortfolioSchema, and SdlcShowcaseSchema", () => {
     expect(ProfileDataSchema.safeParse({}).success).toBe(false);
     expect(SkillsPortfolioSchema.safeParse({}).success).toBe(false);

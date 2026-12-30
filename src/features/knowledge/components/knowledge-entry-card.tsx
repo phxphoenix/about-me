@@ -30,11 +30,13 @@ export function KnowledgeEntryCard({ entry }: KnowledgeEntryCardProps) {
         {entry.leadIn}
       </h2>
 
-      <CodeBlock
-        lines={entry.lines}
-        rawSnippet={entry.rawSnippet}
-        language={entry.language}
-      />
+      {entry.rawSnippet ? (
+        <CodeBlock
+          lines={entry.lines}
+          rawSnippet={entry.rawSnippet}
+          language={entry.language}
+        />
+      ) : null}
 
       {entry.notes && entry.notes.length > 0 ? (
         <ul className="mt-4 mb-0 list-disc space-y-1.5 pl-5 text-[0.9375rem] leading-relaxed text-ink-muted">
