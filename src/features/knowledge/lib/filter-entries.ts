@@ -9,8 +9,9 @@ function flattenLines(lines: readonly CodeLine[]): string {
 
 /**
  * Case-insensitive live filter for Knowledge Base entries.
- * Searches lead-in text, formula/code lines (including inline pills),
- * raw snippet, bulleted notes, example code, and tags.
+ * Searches lead-in text, legacy formula/code lines & raw snippet,
+ * structured rich blocks (paragraph, subheading, list, table, code),
+ * bulleted notes, example code, and tags.
  */
 export function filterKnowledgeEntries(
   entries: readonly KnowledgeEntry[],
@@ -24,8 +25,8 @@ export function filterKnowledgeEntries(
   return entries.filter((entry) => {
     const parts: string[] = [
       entry.leadIn,
-      entry.rawSnippet,
-      flattenLines(entry.lines),
+      entry.rawSnippet ?? "",
+      entry.lines ? flattenLines(entry.lines) : "",
       ...entry.tags,
     ];
 
@@ -39,6 +40,35 @@ export function filterKnowledgeEntries(
         entry.example.rawSnippet,
         flattenLines(entry.example.lines)
       );
+    }
+
+    if (entry.blocks && entry.blocks.length > 0) {
+      for (const block of entry.blocks) {
+        switch (block.type) {
+          case "paragraph":
+          case "subheading":
+            parts.push(block.text);
+            break;
+          case "list":
+            parts.push(...block.items);
+            break;
+          case "table":
+            if (block.caption) {
+              parts.push(block.caption);
+            }
+            parts.push(...block.headers, ...block.rows.flat());
+            break;
+          case "code":
+            if (block.label) {
+              parts.push(block.label);
+            }
+            parts.push(block.rawSnippet);
+            if (block.lines) {
+              parts.push(flattenLines(block.lines));
+            }
+            break;
+        }
+      }
     }
 
     return parts.join(" ").toLowerCase().includes(normalized);

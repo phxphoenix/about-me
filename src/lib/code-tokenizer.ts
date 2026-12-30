@@ -59,6 +59,78 @@ const SQL_KEYWORDS = new Set([
   "THEN",
   "ELSE",
   "END",
+  // CTEs, sets, joins & filters
+  "WITH",
+  "RECURSIVE",
+  "UNION",
+  "ALL",
+  "EXCEPT",
+  "INTERSECT",
+  "IN",
+  "BETWEEN",
+  "LIKE",
+  "GLOB",
+  "EXISTS",
+  "CROSS",
+  "FULL",
+  "OUTER",
+  "NATURAL",
+  "TRUE",
+  "FALSE",
+  "OFFSET",
+  "CAST",
+  "CREATE",
+  "TABLE",
+  "INSERT",
+  "INTO",
+  "VALUES",
+  // Windows & frames
+  "OVER",
+  "PARTITION",
+  "ROWS",
+  "RANGE",
+  "GROUPS",
+  "UNBOUNDED",
+  "PRECEDING",
+  "FOLLOWING",
+  "CURRENT",
+  "ROW",
+  "FILTER",
+  "ROW_NUMBER",
+  "RANK",
+  "DENSE_RANK",
+  "NTILE",
+  "LAG",
+  "LEAD",
+  "FIRST_VALUE",
+  "LAST_VALUE",
+  "NTH_VALUE",
+  // Date/time, math, string & conditionals
+  "DATE",
+  "TIME",
+  "DATETIME",
+  "STRFTIME",
+  "JULIANDAY",
+  "UNIXEPOCH",
+  "ROUND",
+  "ABS",
+  "TOTAL",
+  "COALESCE",
+  "NULLIF",
+  "IFNULL",
+  "IIF",
+  "SUBSTR",
+  "SUBSTRING",
+  "INSTR",
+  "REPLACE",
+  "TRIM",
+  "LTRIM",
+  "RTRIM",
+  "LENGTH",
+  "UPPER",
+  "LOWER",
+  "PRINTF",
+  "GROUP_CONCAT",
 ]);
 
 const BASH_COMMANDS = new Set([
@@ -150,7 +222,10 @@ function tokenizeLine(line: string, language: KnowledgeLanguage): CodeToken[] {
     }
 
     // Multi-char operators / pills
-    const opMatch = rest.match(/^(?:&&|\|\||==|!=|<=|>=|->|\|>|[|+*=<>/])/);
+    const opMatch =
+      language === "sql"
+        ? rest.match(/^(?:&&|\|\||==|!=|<>|<=|>=|->|\|>|[|+*=<>/%-])/)
+        : rest.match(/^(?:&&|\|\||==|!=|<=|>=|->|\|>|[|+*=<>/])/);
     if (opMatch) {
       pushToken(tokens, "operator", opMatch[0]);
       cursor += opMatch[0].length;

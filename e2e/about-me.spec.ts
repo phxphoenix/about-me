@@ -318,7 +318,7 @@ test.describe("Interactive User Journeys (AC-1, AC-3..AC-8, AC-10)", () => {
     await expect(plate03Trigger).toBeFocused();
   });
 
-  test("/knowledge Topic + Sub-topic tabs, live Search Information, Clear search, and 1-click Copy feedback", async ({
+  test("/knowledge SQL 3-dialect tabs, SQLite tracks, multi-block Copy, live search, and empty-ready Postgres/MySQL", async ({
     page,
     context,
   }) => {
@@ -332,38 +332,154 @@ test.describe("Interactive User Journeys (AC-1, AC-3..AC-8, AC-10)", () => {
     });
     await topicTabs.getByRole("tab", { name: "SQL" }).click();
 
-    // Switch sub-topic tab if multiple exist
+    // Verify 3 SQL dialect tabs in exact order with SQLite selected by default
     const subTabs = page.getByRole("tablist", { name: /sub-topics/i });
-    const firstSubTab = subTabs.getByRole("tab").first();
-    await firstSubTab.click();
+    const dialectTabs = subTabs.getByRole("tab");
+    await expect(dialectTabs).toHaveCount(3);
+    await expect(dialectTabs.nth(0)).toHaveText("SQLite");
+    await expect(dialectTabs.nth(0)).toHaveAttribute("aria-selected", "true");
+    await expect(dialectTabs.nth(1)).toHaveText("Postgres SQL");
+    await expect(dialectTabs.nth(2)).toHaveText("MySQL");
 
+    // Verify Level 3 SQLite track switcher: Fundamentals (default) & Beyond the Basics
+    const trackTabs = page.getByRole("tablist", { name: /sqlite tracks/i });
+    const fundamentalsTab = trackTabs.getByRole("tab", { name: "Fundamentals" });
+    const beyondTab = trackTabs.getByRole("tab", { name: "Beyond the Basics" });
+    await expect(fundamentalsTab).toHaveAttribute("aria-selected", "true");
+    await expect(beyondTab).toHaveAttribute("aria-selected", "false");
+
+    const status = page.locator("#kb-search-status");
+    await expect(status).toContainText(
+      /showing 42 notes in sql · sqlite · fundamentals/i
+    );
+
+    // Search inside a table cell / secondary code block in Fundamentals
     const searchInput = page.getByLabel("Search Information");
     await expect(searchInput).toBeVisible();
+    await searchInput.fill("JULIANDAY");
+    await expect(status).toContainText(/showing \d+ of 42 matching notes?/i);
 
-    // Switch back to Python -> Fundamentals to test live filtering & copy
-    await topicTabs.getByRole("tab", { name: "Python" }).click();
-    const status = page.locator("#kb-search-status");
-    await expect(status).toContainText(/python/i);
+    // Verify multi-block entry has >= 2 Copy buttons with >= 44x44px touch targets
+    const firstArticle = page.locator("article").first();
+    const copyButtons = firstArticle.getByRole("button", {
+      name: /copy snippet to clipboard/i,
+    });
+    const copyCount = await copyButtons.count();
+    expect(copyCount).toBeGreaterThanOrEqual(2);
 
-    // Non-matching query hides entries immediately and shows Clear search
+    const secondCopyBtn = copyButtons.nth(1);
+    const copyBox = await secondCopyBtn.boundingBox();
+    expect(copyBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(copyBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    await secondCopyBtn.click();
+    await expect(
+      firstArticle.getByRole("button", { name: /copied/i })
+    ).toHaveCount(1);
+
+    // Non-matching query shows EmptyState + Clear search restores Fundamentals
     await searchInput.fill("zzzz-no-match-999");
     await expect(
       page.getByRole("heading", {
         name: /no reference notes matched your search/i,
       })
     ).toBeVisible();
-
     await page.getByRole("button", { name: /clear search/i }).click();
     await expect(searchInput).toHaveValue("");
-    await expect(status).toContainText(/showing \d+ of \d+ notes? in python/i);
+    await expect(status).toContainText(
+      /showing 42 notes in sql · sqlite · fundamentals/i
+    );
 
-    // 1-click Copy button transitions to Copied feedback
-    const copyBtn = page
-      .getByRole("button", { name: /copy/i })
+    // Switch to Beyond the Basics track and search across its entries
+    await beyondTab.click();
+    await expect(beyondTab).toHaveAttribute("aria-selected", "true");
+    await expect(status).toContainText(
+      /showing 23 notes in sql · sqlite · beyond the basics/i
+    );
+    await searchInput.fill("WITH RECURSIVE");
+    await expect(status).toContainText(/showing \d+ of 23 matching notes?/i);
+    await searchInput.fill("");
+
+    // Switch to Postgres SQL -> no Level 3 track bar, EmptyState visible
+    await subTabs.getByRole("tab", { name: "Postgres SQL" }).click();
+    await expect(trackTabs).toBeHidden();
+    await expect(
+      page.getByRole("heading", { name: /ready for future notes/i })
+    ).toBeVisible();
+
+    // Switch to MySQL -> no Level 3 track bar, EmptyState visible
+    await subTabs.getByRole("tab", { name: "MySQL" }).click();
+    await expect(trackTabs).toBeHidden();
+    await expect(
+      page.getByRole("heading", { name: /ready for future notes/i })
+    ).toBeVisible();
+
+    // Backward compatibility: Python still works with 1-click Copy
+    await topicTabs.getByRole("tab", { name: "Python" }).click();
+    await expect(status).toContainText(/showing \d+ notes? in python/i);
+    const pyCopyBtn = page
+      .getByRole("button", { name: /copy snippet to clipboard/i })
       .first();
-    await copyBtn.click();
+    await pyCopyBtn.click();
     await expect(
       page.getByRole("button", { name: /copied/i }).first()
     ).toBeVisible();
+  });
+
+  test("/knowledge SQLite tables and multi-block entries pass overflow & axe-core on mobile (390x844) and desktop (1440x900) in Light & Dark modes", async ({
+    page,
+  }) => {
+    const sqlViewports = [
+      { name: "mobile", width: 390, height: 844 },
+      { name: "desktop", width: 1440, height: 900 },
+    ] as const;
+
+    for (const viewport of sqlViewports) {
+      await page.setViewportSize({
+        width: viewport.width,
+        height: viewport.height,
+      });
+
+      for (const theme of THEMES) {
+        await page.goto("/knowledge", { waitUntil: "networkidle" });
+        await setTheme(page, theme);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+
+        await page
+          .getByRole("tablist", { name: /knowledge base topics/i })
+          .getByRole("tab", { name: "SQL" })
+          .click();
+        await expect(
+          page.getByRole("tablist", { name: /sqlite tracks/i })
+        ).toBeVisible();
+
+        const overflow = await page.evaluate(() => ({
+          scrollWidth: document.documentElement.scrollWidth,
+          clientWidth: document.documentElement.clientWidth,
+        }));
+        expect(
+          overflow.scrollWidth,
+          `horizontal overflow on /knowledge SQLite (${viewport.name}, ${theme})`
+        ).toBeLessThanOrEqual(overflow.clientWidth + 1);
+
+        const axeResults = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+          .analyze();
+
+        const seriousOrCritical = axeResults.violations.filter(
+          (v) => v.impact === "serious" || v.impact === "critical"
+        );
+        expect(
+          seriousOrCritical,
+          `axe-core violations on /knowledge SQLite (${viewport.name}, ${theme}): ${JSON.stringify(
+            seriousOrCritical.map((v) => ({
+              id: v.id,
+              impact: v.impact,
+              nodes: v.nodes.length,
+            }))
+          )}`
+        ).toEqual([]);
+      }
+    }
   });
 });

@@ -19,11 +19,15 @@ export interface KnowledgeExplorerProps {
 
 export function KnowledgeExplorer({ topics }: KnowledgeExplorerProps) {
   const initialTopic = topics[0];
+  const initialSubTopic = initialTopic?.subTopics[0];
   const [activeTopicId, setActiveTopicId] = useState<KnowledgeTopicId>(
     initialTopic?.id ?? "python"
   );
   const [activeSubTopicId, setActiveSubTopicId] = useState<string>(
-    initialTopic?.subTopics[0]?.id ?? ""
+    initialSubTopic?.id ?? ""
+  );
+  const [activeTrackId, setActiveTrackId] = useState<string>(
+    initialSubTopic?.tracks?.[0]?.id ?? ""
   );
   const [query, setQuery] = useState("");
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
@@ -35,9 +39,35 @@ export function KnowledgeExplorer({ topics }: KnowledgeExplorerProps) {
 
   const resolvedSubTopicId = useMemo(() => {
     if (!activeTopic) return "";
-    const exists = activeTopic.subTopics.some((sub) => sub.id === activeSubTopicId);
+    const exists = activeTopic.subTopics.some(
+      (sub) => sub.id === activeSubTopicId
+    );
     return exists ? activeSubTopicId : (activeTopic.subTopics[0]?.id ?? "");
   }, [activeTopic, activeSubTopicId]);
+
+  const activeSubTopic = useMemo(
+    () =>
+      activeTopic?.subTopics.find((sub) => sub.id === resolvedSubTopicId) ??
+      activeTopic?.subTopics[0],
+    [activeTopic, resolvedSubTopicId]
+  );
+
+  const activeTracks = useMemo(
+    () => activeSubTopic?.tracks ?? [],
+    [activeSubTopic]
+  );
+  const hasTracks = activeTracks.length > 0;
+
+  const resolvedTrackId = useMemo(() => {
+    if (!hasTracks) return "";
+    const exists = activeTracks.some((track) => track.id === activeTrackId);
+    return exists ? activeTrackId : (activeTracks[0]?.id ?? "");
+  }, [hasTracks, activeTracks, activeTrackId]);
+
+  const activeTrack = useMemo(
+    () => activeTracks.find((track) => track.id === resolvedTrackId),
+    [activeTracks, resolvedTrackId]
+  );
 
   const topicTabOptions = useMemo<TabOption<KnowledgeTopicId>[]>(
     () =>
@@ -57,22 +87,45 @@ export function KnowledgeExplorer({ topics }: KnowledgeExplorerProps) {
     [activeTopic]
   );
 
-  const subTopicEntries = useMemo(() => {
+  const trackTabOptions = useMemo<TabOption<string>[]>(
+    () =>
+      activeTracks.map((track) => ({
+        id: track.id,
+        label: track.label,
+      })),
+    [activeTracks]
+  );
+
+  const scopedEntries = useMemo(() => {
     if (!activeTopic) return [];
-    return activeTopic.entries.filter(
-      (entry) => entry.subTopicId === resolvedSubTopicId
-    );
-  }, [activeTopic, resolvedSubTopicId]);
+    return activeTopic.entries.filter((entry) => {
+      if (entry.subTopicId !== resolvedSubTopicId) return false;
+      if (hasTracks) {
+        return entry.trackId === resolvedTrackId;
+      }
+      return true;
+    });
+  }, [activeTopic, resolvedSubTopicId, hasTracks, resolvedTrackId]);
 
   const filteredEntries = useMemo(
-    () => filterKnowledgeEntries(subTopicEntries, query),
-    [subTopicEntries, query]
+    () => filterKnowledgeEntries(scopedEntries, query),
+    [scopedEntries, query]
   );
 
   function handleSelectTopic(nextTopicId: KnowledgeTopicId) {
     setActiveTopicId(nextTopicId);
     const nextTopic = topics.find((topic) => topic.id === nextTopicId);
-    setActiveSubTopicId(nextTopic?.subTopics[0]?.id ?? "");
+    const nextSubTopic = nextTopic?.subTopics[0];
+    setActiveSubTopicId(nextSubTopic?.id ?? "");
+    setActiveTrackId(nextSubTopic?.tracks?.[0]?.id ?? "");
+  }
+
+  function handleSelectSubTopic(nextSubTopicId: string) {
+    setActiveSubTopicId(nextSubTopicId);
+    const nextSubTopic = activeTopic?.subTopics.find(
+      (sub) => sub.id === nextSubTopicId
+    );
+    setActiveTrackId(nextSubTopic?.tracks?.[0]?.id ?? "");
   }
 
   function handleClearSearch() {
@@ -90,12 +143,26 @@ export function KnowledgeExplorer({ topics }: KnowledgeExplorerProps) {
   }
 
   const trimmedQuery = query.trim();
+  const scopeLabel = activeTrack
+    ? `${activeTopic.label} · ${activeSubTopic?.label ?? ""} · ${activeTrack.label}`
+    : activeSubTopic
+      ? `${activeTopic.label} · ${activeSubTopic.label}`
+      : activeTopic.label;
+
   const statusText =
-    subTopicEntries.length === 0
-      ? `0 notes published in ${activeTopic.label} for this sub-topic yet`
+    scopedEntries.length === 0
+      ? `0 notes published in ${scopeLabel} yet`
       : trimmedQuery
-        ? `Showing ${filteredEntries.length} of ${subTopicEntries.length} matching ${filteredEntries.length === 1 ? "note" : "notes"} in ${activeTopic.label}`
-        : `Showing ${filteredEntries.length} of ${activeTopic.entries.length} ${activeTopic.entries.length === 1 ? "note" : "notes"} in ${activeTopic.label}`;
+        ? `Showing ${filteredEntries.length} of ${scopedEntries.length} matching ${filteredEntries.length === 1 ? "note" : "notes"} in ${scopeLabel}`
+        : `Showing ${filteredEntries.length} ${filteredEntries.length === 1 ? "note" : "notes"} in ${scopeLabel}`;
+
+  const panelId = hasTracks
+    ? `kb-panel-${activeTopic.id}-${resolvedSubTopicId}-${resolvedTrackId}`
+    : `kb-panel-${activeTopic.id}-${resolvedSubTopicId}`;
+
+  const panelLabelledBy = hasTracks
+    ? `kb-track-${resolvedTrackId}`
+    : `kb-subtopic-${resolvedSubTopicId}`;
 
   return (
     <div className="w-full max-w-4xl">
@@ -111,19 +178,33 @@ export function KnowledgeExplorer({ topics }: KnowledgeExplorerProps) {
         />
       </div>
 
-      {/* Level 2: Sub-Topic Tabs */}
-      <div className="mb-5">
+      {/* Level 2: Sub-Topic / Dialect Tabs */}
+      <div className={hasTracks ? "mb-4" : "mb-5"}>
         <Tabs
           items={subTopicTabOptions}
           activeId={resolvedSubTopicId}
-          onSelect={setActiveSubTopicId}
+          onSelect={handleSelectSubTopic}
           ariaLabel="Sub-topics"
           variant="underline"
           idPrefix="kb-subtopic"
         />
       </div>
 
-      {/* Live Search Information Input — Directly Below Sub-Topic Tabs */}
+      {/* Level 3: Optional Nested Track Switcher */}
+      {hasTracks ? (
+        <div className="mb-5">
+          <Tabs
+            items={trackTabOptions}
+            activeId={resolvedTrackId}
+            onSelect={setActiveTrackId}
+            ariaLabel={`${activeSubTopic?.label ?? "Sub-topic"} tracks`}
+            variant="segmented"
+            idPrefix="kb-track"
+          />
+        </div>
+      ) : null}
+
+      {/* Live Search Information Input — Directly Below Active Tab Bar */}
       <div ref={searchContainerRef} className="mb-6">
         <label
           htmlFor="kb-search-information"
@@ -148,13 +229,9 @@ export function KnowledgeExplorer({ topics }: KnowledgeExplorerProps) {
         </p>
       </div>
 
-      {/* Active Sub-Topic Panel */}
-      <div
-        role="tabpanel"
-        id={`kb-panel-${activeTopic.id}-${resolvedSubTopicId}`}
-        aria-labelledby={`kb-subtopic-${resolvedSubTopicId}`}
-      >
-        {subTopicEntries.length === 0 ? (
+      {/* Active Sub-Topic / Track Panel */}
+      <div role="tabpanel" id={panelId} aria-labelledby={panelLabelledBy}>
+        {scopedEntries.length === 0 ? (
           <EmptyState
             title="Ready for future notes"
             description="This section is ready for future notes. Add an entry object in the topic data file to publish it here automatically."
@@ -162,7 +239,7 @@ export function KnowledgeExplorer({ topics }: KnowledgeExplorerProps) {
         ) : filteredEntries.length === 0 ? (
           <EmptyState
             title="No reference notes matched your search"
-            description="Try another keyword in this sub-topic or clear your search query to bring back every entry."
+            description="Try another keyword in this section or clear your search query to bring back every entry."
             action={
               <Button variant="primary" onClick={handleClearSearch}>
                 Clear search
@@ -191,8 +268,8 @@ export function KnowledgeExplorer({ topics }: KnowledgeExplorerProps) {
         <code className="font-mono text-[0.8125rem] text-primary">
           src/data/knowledge/&lt;topic&gt;.ts
         </code>{" "}
-        (Python, Terminal, SQL, IT Security). Adding new sub-topics or entries
-        requires zero edits to UI components.
+        (Python, Terminal, SQL, IT Security). Adding new dialects, nested
+        tracks, or multi-block entries requires zero edits to UI components.
       </aside>
     </div>
   );
