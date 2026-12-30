@@ -1,83 +1,93 @@
 # Knowledge Base Authoring Guide
 
-Every topic on `/knowledge` is powered by a single typed data file in this directory:
+Every topic on `/knowledge` is powered by typed data modules in this directory:
 
 - `python.ts` — **Python** (`id: "python"`)
 - `terminal.ts` — **Terminal** (`id: "terminal"`)
-- `sql.ts` — **SQL** (`id: "sql"`)
+- `sql.ts` — **SQL** (`id: "sql"`, composing `sql/sqlite-fundamentals.ts` and `sql/sqlite-beyond-basics.ts`)
 - `it-security.ts` — **IT Security** (`id: "security"`)
 
-You never need to edit React components or styling to add a new note or sub-topic.
+You never need to edit React components or styling to add a new note, sub-topic, or nested track.
 
-## Add a New Note in 30 Seconds
+## 1. Rich Multi-Block Note Format (`blocks[]`)
 
-1. Open the matching topic file (for example `src/data/knowledge/python.ts`).
-2. Append a new object to the `entries` array:
+Prefer the `blocks[]` format for new notes (especially multi-step SQL or reference guides). Each `code` block is automatically syntax-highlighted via `tokenizeCode()` and receives its own top-right **Copy** button:
 
 ```ts
 {
-  id: "py-dict-get", // unique kebab-case ID within this topic
-  subTopicId: "logic-and-flow", // must match one of the topic's subTopics[].id values
-  leadIn: "Read optional dictionary keys safely without raising KeyError.",
-  language: "python", // "python" | "bash" | "sql" | "http" | "text"
-  lines: [
+  id: "sqlite-f-example", // unique kebab-case ID within this topic
+  subTopicId: "sqlite", // must match one of the topic's subTopics[].id values
+  trackId: "fundamentals", // required ONLY when the sub-topic defines tracks[]
+  leadIn: "Filter grouped totals with `HAVING`.",
+  language: "sql", // "python" | "bash" | "sql" | "http" | "text"
+  blocks: [
     {
-      tokens: [
-        { kind: "identifier", value: "role" },
-        { kind: "plain", value: " " },
-        { kind: "pill", value: "=" },
-        { kind: "plain", value: " " },
-        { kind: "identifier", value: "profile" },
-        { kind: "punctuation", value: "." },
-        { kind: "keyword", value: "get" },
-        { kind: "punctuation", value: "(" },
-        { kind: "string", value: "\"role\"" },
-        { kind: "punctuation", value: ", " },
-        { kind: "string", value: "\"viewer\"" },
-        { kind: "punctuation", value: ")" },
+      type: "paragraph",
+      text: "Use `WHERE` before grouping and **HAVING** after `GROUP BY`.",
+    },
+    {
+      type: "subheading",
+      text: "Clause comparison",
+    },
+    {
+      type: "list",
+      items: [
+        "`WHERE` filters individual input rows.",
+        "`HAVING` filters aggregated group rows.",
       ],
     },
+    {
+      type: "table",
+      caption: "WHERE vs HAVING",
+      headers: ["Clause", "Runs", "Can use aggregates"],
+      rows: [
+        ["`WHERE`", "Before `GROUP BY`", "No"],
+        ["`HAVING`", "After `GROUP BY`", "Yes"],
+      ],
+    },
+    {
+      type: "code",
+      label: "Grouped threshold query:",
+      rawSnippet:
+        "SELECT team, COUNT(*) AS releases\nFROM deployments\nGROUP BY team\nHAVING COUNT(*) >= 5;",
+    },
   ],
-  rawSnippet: "role = profile.get(\"role\", \"viewer\")",
-  notes: [
-    "Use `.get()` to return a safe fallback instead of raising `KeyError`.",
-  ],
-  example: {
-    label: "Example:",
-    lines: [
-      {
-        tokens: [
-          { kind: "plain", value: "{}.get(\"role\", \"viewer\")  " },
-          { kind: "comment", value: "# -> 'viewer'" },
-        ],
-      },
-    ],
-    rawSnippet: "{}.get(\"role\", \"viewer\")  # -> 'viewer'",
-  },
-  tags: ["dict", "get", "fallback"],
+  tags: ["sql", "group by", "having"],
 }
 ```
 
-3. Run `npm.cmd run test` and `npm.cmd run build` (or `npm test` / `npm run build` on Linux/macOS).
+> Legacy single-snippet entries (`lines` + `rawSnippet` + optional `notes` / `example`) remain 100% supported for `Python`, `Terminal`, and `IT Security`. Both primary and `Example:` code blocks automatically render a **Copy** button.
 
-The new note automatically appears under its topic/sub-topic tab, renders safe syntax-highlighted tokens with 1-click Copy, and is immediately searchable via **Search Information**.
+## 2. Optional 3-Level Hierarchy (`tracks` & `trackId`)
 
-## Add a New Sub-Topic
-
-Add an item to `subTopics` in the topic file:
+Any sub-topic may optionally define nested `tracks` (for example, `SQLite` defines `Fundamentals` and `Beyond the Basics`):
 
 ```ts
 {
-  id: "data-cleaning",
-  label: "Data Cleaning",
-  description: "Optional short subtitle shown for context.",
+  id: "postgres-sql",
+  label: "Postgres SQL",
+  description: "PostgreSQL queries, JSONB, indexing, and RLS notes.",
+  tracks: [
+    { id: "fundamentals", label: "Fundamentals" },
+    { id: "beyond-the-basics", label: "Beyond the Basics" },
+  ],
 }
 ```
 
-Sub-topics with zero entries are supported out of the box and render a clean empty-ready state until you publish your first note.
+- When a sub-topic defines `tracks`, `KnowledgeExplorer` automatically renders the Level-3 segmented track switcher and requires every entry under that sub-topic to specify a matching `trackId`.
+- When a sub-topic has **no** `tracks`, omit `trackId` on its entries (2-level mode).
 
-## Quick Tips
+## 3. Populating `Postgres SQL` or `MySQL` (Zero UI Edits)
 
-- **Inline code pills in notes**: Wrap short operators or flags in backticks (e.g., `` "`+`" ``, `` "`-I`" ``) inside `notes` strings — they render safely as inline monospace pills.
-- **Fast tokenization**: If you prefer not to hand-write `lines`, you can call `tokenizeCode(rawSnippet, language)` from `@/lib/code-tokenizer` to generate `lines` automatically, or hand-author tokens when you want explicit `{ kind: "pill", value: "+" }` highlights.
-- **Schema safety**: Each topic file runs `KnowledgeTopicSchema.parse(...)` at module load, so unknown `subTopicId` values or duplicate entry IDs fail fast during tests and build.
+Both `postgres-sql` and `mysql` in `src/data/knowledge/sql.ts` ship empty-ready and display `"Ready for future notes"`. To populate either dialect later:
+
+1. **Direct entries (2-level)**: Create `src/data/knowledge/sql/mysql-entries.ts` exporting entries with `subTopicId: "mysql"` (no `trackId`), and spread them into `entries` in `src/data/knowledge/sql.ts`.
+2. **Tracked curriculum (3-level)**: Add `tracks: [{ id: "fundamentals", label: "Fundamentals" }, ...]` to the `postgres-sql` (or `mysql`) sub-topic in `src/data/knowledge/sql.ts`, create data modules with `subTopicId: "postgres-sql"` and `trackId: "fundamentals"`, and spread them into `entries`.
+3. Run `npm.cmd run test` and `npm.cmd run build` (or `npm test` / `npm run build` on Linux/macOS).
+
+## 4. Authoring Guardrails & Quick Tips
+
+- **Inline formatting (non-nested)**: Inside `leadIn`, `paragraph`, `list`, `table` cells, and `notes`, wrap short tokens in backticks (`` `ROWS` ``) for monospace code pills or `**double asterisks**` for bold emphasis. Do not nest backticks inside bold or vice versa.
+- **Zero raw HTML**: All prose, tables, and code tokens render strictly as escaped React JSX nodes (never `dangerouslySetInnerHTML`).
+- **Strict privacy / non-TLD rule**: Never write email-shaped `<local>@<host>.<tld>` literals (even fake ones like `user@domain.com`) in sample SQL or tables — `privacy-and-security-guard.test.ts` blocks all email patterns across `src/data/**` and built HTML. Reference an `email` column or use domainless handles such as `'alex@corp'` or `'ops@internal'`.
+- **Schema safety**: Every topic file runs `KnowledgeTopicSchema.parse(...)` at module load, so unknown `subTopicId` values, missing/invalid `trackId` values, mismatched table row widths, or duplicate entry IDs fail fast during tests and build.

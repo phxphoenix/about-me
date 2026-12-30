@@ -10,8 +10,8 @@ import { knowledgeTopics } from "@/data/knowledge";
 import { filterKnowledgeEntries } from "@/features/knowledge/lib/filter-entries";
 import { KnowledgeExplorer } from "@/features/knowledge/components/knowledge-explorer";
 
-describe("Knowledge Base data modules (AC-6, AC-9)", () => {
-  it("exports exactly 4 validated topics with 1-2 seed entries each (8 total)", () => {
+describe("Knowledge Base data modules (AC-1, AC-2, AC-3, AC-7)", () => {
+  it("exports 4 validated topics: 2 seed entries each for Python/Terminal/IT Security and 65 SQLite entries under SQL", () => {
     expect(knowledgeTopics).toHaveLength(4);
     expect(knowledgeTopics.map((topic) => topic.label)).toEqual([
       "Python",
@@ -20,16 +20,21 @@ describe("Knowledge Base data modules (AC-6, AC-9)", () => {
       "IT Security",
     ]);
 
-    let totalEntries = 0;
     for (const topic of knowledgeTopics) {
       const parsed = KnowledgeTopicSchema.parse(topic);
       expect(parsed.subTopics.length).toBeGreaterThanOrEqual(2);
-      expect(parsed.entries.length).toBeGreaterThanOrEqual(1);
-      expect(parsed.entries.length).toBeLessThanOrEqual(2);
-      totalEntries += parsed.entries.length;
-    }
 
-    expect(totalEntries).toBe(8);
+      if (parsed.id === "sql") {
+        expect(parsed.subTopics.map((s) => s.label)).toEqual([
+          "SQLite",
+          "Postgres SQL",
+          "MySQL",
+        ]);
+        expect(parsed.entries).toHaveLength(65);
+      } else {
+        expect(parsed.entries).toHaveLength(2);
+      }
+    }
   });
 
   it("supports adding a new entry purely via data without editing UI components (AC-9)", async () => {
@@ -164,20 +169,52 @@ describe("KnowledgeExplorer UI interactions (AC-6, AC-7, AC-8)", () => {
     expect(topicTabs).toHaveLength(4);
     expect(topicTabs[0]).toHaveAttribute("aria-selected", "true");
 
-    // Switch to SQL topic
+    // Switch to SQL topic -> 3 dialects with SQLite selected by default and 2 nested tracks
     await user.click(within(topicTablist).getByRole("tab", { name: "SQL" }));
     expect(
       within(topicTablist).getByRole("tab", { name: "SQL" })
     ).toHaveAttribute("aria-selected", "true");
 
-    // Sub-topic tabs update to SQL sub-topics
     const subTablist = screen.getByRole("tablist", { name: /sub-topics/i });
-    const windowTab = within(subTablist).getByRole("tab", {
-      name: /window functions/i,
+    expect(
+      within(subTablist)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent)
+    ).toEqual(["SQLite", "Postgres SQL", "MySQL"]);
+    expect(
+      within(subTablist).getByRole("tab", { name: "SQLite" })
+    ).toHaveAttribute("aria-selected", "true");
+
+    // Level 3 tracks render for SQLite (Fundamentals & Beyond the Basics)
+    const trackTablist = screen.getByRole("tablist", {
+      name: /sqlite tracks/i,
     });
-    await user.click(windowTab);
-    expect(windowTab).toHaveAttribute("aria-selected", "true");
+    const beyondTab = within(trackTablist).getByRole("tab", {
+      name: "Beyond the Basics",
+    });
+    await user.click(beyondTab);
+    expect(beyondTab).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel")).toBeInTheDocument();
+
+    // Empty-ready Postgres SQL and MySQL dialects hide tracks and show EmptyState
+    const postgresTab = within(subTablist).getByRole("tab", {
+      name: "Postgres SQL",
+    });
+    await user.click(postgresTab);
+    expect(postgresTab).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.queryByRole("tablist", { name: /tracks/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /ready for future notes/i })
+    ).toBeInTheDocument();
+
+    const mysqlTab = within(subTablist).getByRole("tab", { name: "MySQL" });
+    await user.click(mysqlTab);
+    expect(mysqlTab).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.getByRole("heading", { name: /ready for future notes/i })
+    ).toBeInTheDocument();
   });
 
   it("filters entries live via Search Information, hides non-matches, and restores on Clear search (AC-7)", async () => {
