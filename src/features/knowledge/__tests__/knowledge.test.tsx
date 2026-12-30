@@ -244,14 +244,19 @@ describe("KnowledgeExplorer UI interactions (AC-6, AC-7, AC-8)", () => {
     // Example block present
     expect(screen.getByText("Example:")).toBeInTheDocument();
 
-    // 1-click Copy button copies rawSnippet and shows Copied state
-    const copyButton = screen.getByRole("button", {
+    // Every CodeBlock (primary + Example) has its own 1-click Copy button
+    const copyButtons = screen.getAllByRole("button", {
       name: /copy snippet to clipboard/i,
     });
-    await user.click(copyButton);
+    expect(copyButtons.length).toBeGreaterThanOrEqual(2);
 
+    await user.click(copyButtons[0]!);
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Copied")).toBeInTheDocument();
+
+    // Clicking the Example block's Copy button copies the example snippet independently
+    await user.click(copyButtons[1]!);
+    expect(writeText).toHaveBeenCalledTimes(2);
   });
 
   it("displays an empty sub-topic state when a sub-topic has zero published entries", async () => {
@@ -275,5 +280,298 @@ describe("KnowledgeExplorer UI interactions (AC-6, AC-7, AC-8)", () => {
     expect(
       screen.getByRole("heading", { name: /ready for future notes/i })
     ).toBeInTheDocument();
+  });
+});
+
+describe("KnowledgeExplorer 3-level tracks & rich multi-block entries (S2)", () => {
+  const richSqlFixtureTopic: KnowledgeTopic = KnowledgeTopicSchema.parse({
+    id: "sql",
+    label: "SQL",
+    summary: "Dialect-organized SQL reference fixture.",
+    subTopics: [
+      {
+        id: "sqlite",
+        label: "SQLite",
+        tracks: [
+          { id: "fundamentals", label: "Fundamentals" },
+          { id: "beyond-the-basics", label: "Beyond the Basics" },
+        ],
+      },
+      {
+        id: "postgres-sql",
+        label: "Postgres SQL",
+      },
+      {
+        id: "mysql",
+        label: "MySQL",
+      },
+    ],
+    entries: [
+      {
+        id: "sqlite-f-ranking",
+        subTopicId: "sqlite",
+        trackId: "fundamentals",
+        leadIn: "Compare `ROW_NUMBER()`, `RANK()`, and `DENSE_RANK()`.",
+        language: "sql",
+        blocks: [
+          {
+            type: "paragraph",
+            text: "Use **ranking window functions** with `OVER (ORDER BY score DESC)` to order rows.",
+          },
+          {
+            type: "subheading",
+            text: "Output comparison",
+          },
+          {
+            type: "list",
+            items: [
+              "`ROW_NUMBER()` assigns **unique** sequential integers.",
+              "Escapes untrusted markup literally: <img src=x onerror=alert(1)>",
+            ],
+          },
+          {
+            type: "table",
+            caption: "Ranking output table",
+            headers: ["score", "row_num", "rank_val"],
+            rows: [
+              ["100", "1", "1"],
+              ["100", "2", "1"],
+              ["90", "3", "3"],
+            ],
+          },
+          {
+            type: "code",
+            label: "Query",
+            rawSnippet: "SELECT ROW_NUMBER() OVER (ORDER BY score DESC) FROM scores;",
+          },
+          {
+            type: "code",
+            label: "Tie-handling variant",
+            rawSnippet: "SELECT DENSE_RANK() OVER (ORDER BY score DESC) FROM scores;",
+          },
+        ],
+        tags: ["window", "ranking"],
+      },
+      {
+        id: "sqlite-b-recursive",
+        subTopicId: "sqlite",
+        trackId: "beyond-the-basics",
+        leadIn: "Generate a sequence with `WITH RECURSIVE`.",
+        language: "sql",
+        blocks: [
+          {
+            type: "paragraph",
+            text: "Recursive CTEs walk hierarchies or build **numeric series**.",
+          },
+          {
+            type: "code",
+            rawSnippet:
+              "WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 5) SELECT n FROM seq;",
+          },
+        ],
+        tags: ["cte", "recursive"],
+      },
+    ],
+  });
+
+  it("renders Level 3 track tabs only for tracked sub-topics, supports keyboard nav, and resets cleanly on dialect switch", async () => {
+    const user = userEvent.setup();
+    render(<KnowledgeExplorer topics={[richSqlFixtureTopic]} />);
+
+    // Level 2 dialects render in order
+    const subTablist = screen.getByRole("tablist", { name: /sub-topics/i });
+    const dialectTabs = within(subTablist).getAllByRole("tab");
+    expect(dialectTabs.map((tab) => tab.textContent)).toEqual([
+      "SQLite",
+      "Postgres SQL",
+      "MySQL",
+    ]);
+
+    // Level 3 tracks render for SQLite
+    const trackTablist = screen.getByRole("tablist", {
+      name: /sqlite tracks/i,
+    });
+    const fundamentalsTab = within(trackTablist).getByRole("tab", {
+      name: "Fundamentals",
+    });
+    const beyondTab = within(trackTablist).getByRole("tab", {
+      name: "Beyond the Basics",
+    });
+    expect(fundamentalsTab).toHaveAttribute("aria-selected", "true");
+    expect(beyondTab).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByRole("tabpanel")).toHaveAttribute(
+      "aria-labelledby",
+      "kb-track-fundamentals"
+    );
+
+    // Keyboard ArrowRight switches track to Beyond the Basics
+    fundamentalsTab.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(beyondTab).toHaveAttribute("aria-selected", "true");
+    expect(beyondTab).toHaveFocus();
+    expect(screen.getByText(/WITH RECURSIVE/i)).toBeInTheDocument();
+    expect(screen.getByRole("tabpanel")).toHaveAttribute(
+      "aria-labelledby",
+      "kb-track-beyond-the-basics"
+    );
+
+    // Switching to empty-ready Postgres SQL hides Level 3 track bar and shows EmptyState
+    await user.click(
+      within(subTablist).getByRole("tab", { name: "Postgres SQL" })
+    );
+    expect(
+      screen.queryByRole("tablist", { name: /tracks/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /ready for future notes/i })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("tabpanel")).toHaveAttribute(
+      "aria-labelledby",
+      "kb-subtopic-postgres-sql"
+    );
+
+    // Switching back to SQLite resets track to Fundamentals
+    await user.click(within(subTablist).getByRole("tab", { name: "SQLite" }));
+    const resetTrackTablist = screen.getByRole("tablist", {
+      name: /sqlite tracks/i,
+    });
+    expect(
+      within(resetTrackTablist).getByRole("tab", { name: "Fundamentals" })
+    ).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("renders rich blocks in order with inline code/bold, accessible overflow tables, literal XSS escaping, and independent Copy buttons", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const { container } = render(
+      <KnowledgeExplorer topics={[richSqlFixtureTopic]} />
+    );
+
+    // Lead-in renders inline code pills cleanly
+    const heading = screen.getByRole("heading", { level: 2 });
+    expect(heading).toHaveTextContent(
+      "Compare ROW_NUMBER(), RANK(), and DENSE_RANK()."
+    );
+    expect(within(heading).getByText("ROW_NUMBER()").tagName).toBe("CODE");
+
+    // Bold and inline code in paragraph & list
+    expect(screen.getByText("ranking window functions").tagName).toBe("STRONG");
+    expect(screen.getByText("OVER (ORDER BY score DESC)").tagName).toBe("CODE");
+
+    // Subheading renders as h3
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Output comparison" })
+    ).toBeInTheDocument();
+
+    // XSS payload rendered literally with zero injected <img> elements
+    expect(
+      screen.getByText(/<img src=x onerror=alert\(1\)>/i)
+    ).toBeInTheDocument();
+    expect(container.querySelector("img")).toBeNull();
+
+    // Accessible horizontally scrollable table with <th scope="col">
+    const tableRegion = screen.getByRole("region", {
+      name: "Ranking output table",
+    });
+    expect(tableRegion).toHaveClass("overflow-x-auto");
+    const columnHeaders = within(tableRegion).getAllByRole("columnheader");
+    expect(columnHeaders).toHaveLength(3);
+    for (const header of columnHeaders) {
+      expect(header).toHaveAttribute("scope", "col");
+    }
+
+    // Both code blocks have independent Copy buttons copying their exact rawSnippet
+    const copyButtons = screen.getAllByRole("button", {
+      name: /copy snippet to clipboard/i,
+    });
+    expect(copyButtons).toHaveLength(2);
+
+    await user.click(copyButtons[1]!);
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText).toHaveBeenCalledWith(
+      "SELECT DENSE_RANK() OVER (ORDER BY score DESC) FROM scores;"
+    );
+    expect(screen.getAllByText("Copied")).toHaveLength(1);
+    expect(screen.getAllByText("Copy")).toHaveLength(1);
+  });
+
+  it("filters live across rich block content (paragraph, subheading, list, table, secondary code) and supports zero-UI-edit extensibility on Postgres SQL", async () => {
+    const user = userEvent.setup();
+    const extendedTopic: KnowledgeTopic = KnowledgeTopicSchema.parse({
+      ...richSqlFixtureTopic,
+      subTopics: richSqlFixtureTopic.subTopics.map((sub) =>
+        sub.id === "postgres-sql"
+          ? {
+              ...sub,
+              tracks: [{ id: "basics", label: "Basics" }],
+            }
+          : sub
+      ),
+      entries: [
+        ...richSqlFixtureTopic.entries,
+        {
+          id: "pg-jsonb-ops",
+          subTopicId: "postgres-sql",
+          trackId: "basics",
+          leadIn: "Query JSONB fields with `->>`.",
+          language: "sql",
+          blocks: [
+            {
+              type: "code",
+              rawSnippet: "SELECT payload->>'status' FROM events;",
+            },
+          ],
+          tags: ["jsonb"],
+        },
+        {
+          id: "mysql-direct-entry",
+          subTopicId: "mysql",
+          leadIn: "Limit MySQL rows with `LIMIT`.",
+          language: "sql",
+          blocks: [
+            {
+              type: "code",
+              rawSnippet: "SELECT id FROM orders LIMIT 10;",
+            },
+          ],
+          tags: ["limit"],
+        },
+      ],
+    });
+
+    render(<KnowledgeExplorer topics={[extendedTopic]} />);
+
+    // Search matching text inside table caption / cell / secondary code block
+    const searchInput = screen.getByLabelText(/search information/i);
+    await user.type(searchInput, "DENSE_RANK");
+    expect(screen.getByText(/Output comparison/i)).toBeInTheDocument();
+
+    await user.clear(searchInput);
+    await user.type(searchInput, "rank_val");
+    expect(screen.getByText(/Output comparison/i)).toBeInTheDocument();
+
+    await user.clear(searchInput);
+
+    // Zero-UI-edit extensibility: Postgres SQL now renders its nested track automatically
+    const subTablist = screen.getByRole("tablist", { name: /sub-topics/i });
+    await user.click(
+      within(subTablist).getByRole("tab", { name: "Postgres SQL" })
+    );
+    expect(
+      screen.getByRole("tablist", { name: /postgres sql tracks/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Query JSONB fields/i)).toBeInTheDocument();
+
+    // Zero-UI-edit extensibility: MySQL renders direct entries without a track bar
+    await user.click(within(subTablist).getByRole("tab", { name: "MySQL" }));
+    expect(
+      screen.queryByRole("tablist", { name: /tracks/i })
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/Limit MySQL rows/i)).toBeInTheDocument();
   });
 });

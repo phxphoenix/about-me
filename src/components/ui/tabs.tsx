@@ -15,7 +15,7 @@ export interface TabsProps<T extends string> {
   activeId: T;
   onSelect: (id: T) => void;
   ariaLabel: string;
-  variant?: "pill" | "underline";
+  variant?: "pill" | "underline" | "segmented";
   idPrefix?: string;
   className?: string;
 }
@@ -60,7 +60,9 @@ export function Tabs<T extends string>({
       className={cn(
         variant === "underline"
           ? "flex flex-wrap gap-1 border-b border-border-subtle"
-          : "flex flex-wrap gap-2",
+          : variant === "segmented"
+            ? "inline-flex flex-wrap gap-1 rounded-md border border-border-subtle bg-surface-muted p-1"
+            : "flex flex-wrap gap-2",
         className
       )}
     >
@@ -88,12 +90,19 @@ export function Tabs<T extends string>({
                       ? "border-primary font-semibold text-primary"
                       : "border-transparent text-ink-muted hover:border-border hover:text-ink"
                   )
-                : cn(
-                    "rounded-sm border px-4 py-2 font-semibold",
-                    isSelected
-                      ? "border-primary bg-primary text-primary-fg"
-                      : "border-border bg-surface text-ink hover:border-primary hover:bg-primary-tint hover:text-primary"
-                  )
+                : variant === "segmented"
+                  ? cn(
+                      "rounded-sm border px-3.5 py-2 font-medium",
+                      isSelected
+                        ? "border-border-subtle bg-surface font-semibold text-primary editorial-shadow-sm"
+                        : "border-transparent text-ink-muted hover:text-ink"
+                    )
+                  : cn(
+                      "rounded-sm border px-4 py-2 font-semibold",
+                      isSelected
+                        ? "border-primary bg-primary text-primary-fg"
+                        : "border-border bg-surface text-ink hover:border-primary hover:bg-primary-tint hover:text-primary"
+                    )
             )}
           >
             <span>{item.label}</span>
@@ -103,7 +112,9 @@ export function Tabs<T extends string>({
                   "rounded-sm px-1.5 py-0.5 font-mono text-xs tabular-nums",
                   variant === "pill" && isSelected
                     ? "bg-primary-fg/20 text-primary-fg"
-                    : "bg-surface-muted text-ink-muted"
+                    : variant === "segmented" && !isSelected
+                      ? "bg-surface text-ink-muted"
+                      : "bg-surface-muted text-ink-muted"
                 )}
               >
                 {item.count}
