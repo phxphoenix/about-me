@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js / Build
+.next/
+out/
+build/
+dist/
+coverage/
+
+# Playwright / Test artifacts
+playwright-report/
+test-results/
+blob-report/
+
+# SDLC ephemeral run state (never commit)
+.sdlc/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!.env.template
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+next-env.d.ts

@@ -1,0 +1,340 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="light"] {
+  --ui-bg: oklch(97.3% 0.005 95);             /* #F7F6F2 — warm archival limestone canvas */
+  --ui-surface: oklch(100.0% 0.000 0);        /* #FFFFFF — crisp archival sheet */
+  --ui-surface-muted: oklch(94.0% 0.010 94);  /* #EDEBE4 — honed stone wash */
+  --ui-border: oklch(57.8% 0.012 101);        /* #7B7A72 — interactive edge */
+  --ui-border-subtle: oklch(86.6% 0.014 93);  /* #D6D3C9 — hairline editorial rule */
+  --ui-text: oklch(23.4% 0.013 170);          /* #18201D — deep obsidian-moss ink */
+  --ui-text-muted: oklch(42.7% 0.016 166);    /* #47524D — muted slate-moss */
+  --ui-primary: oklch(42.3% 0.083 166);       /* #0D5C43 — mineral malachite emerald */
+  --ui-primary-hover: oklch(34.5% 0.067 166); /* #094431 — deep banded malachite hover */
+  --ui-primary-fg: oklch(97.3% 0.005 95);     /* #F7F6F2 — warm ivory on emerald */
+  --ui-primary-tint: oklch(94.4% 0.016 167);  /* #E3F0EA — pale celadon-malachite wash */
+  --ui-success: oklch(43.4% 0.094 158);       /* #12603C — verified / copied confirmation */
+  --ui-success-bg: oklch(95.0% 0.024 163);    /* #E1F4EA — pale jade confirmation badge */
+  --ui-warning: oklch(47.0% 0.109 57);        /* #87480A — natural iron-ochre warning */
+  --ui-warning-bg: oklch(96.0% 0.030 79);     /* #FDF0DC — warm ochre parchment tint */
+  --ui-danger: oklch(46.0% 0.168 24);         /* #A11B24 — validation / error alert */
+  --ui-danger-bg: oklch(94.8% 0.023 14);      /* #FDE8E9 — soft mineral rose wash */
+  --ui-focus-ring: oklch(42.3% 0.083 166);    /* #0D5C43 — crisp 3px focus ring */
+  --ui-accent-vein: oklch(48.9% 0.104 60);    /* #8A5016 — agate ochre seam highlight */
+  --ui-code-bg: oklch(20.3% 0.015 172);       /* #101916 — inlaid dark serpentinite slab */
+  --ui-code-text: oklch(95.5% 0.009 161);     /* #EBF2EE — crisp formula ink */
+
+  /* Data viz & category palette */
+  --ui-viz-1: oklch(42.3% 0.083 166);
+  --ui-viz-2: oklch(48.9% 0.104 60);
+  --ui-viz-3: oklch(52.0% 0.094 223);
+  --ui-viz-4: oklch(45.7% 0.215 277);
+  --ui-viz-5: oklch(46.0% 0.168 24);
+  --ui-viz-6: oklch(42.7% 0.016 166);
+
+  /* Code slab internals & syntax tokens (>= 8.0:1 vs #101916 / #080E0C) */
+  --ui-code-border: oklch(32.6% 0.021 171);
+  --ui-code-toolbar: rgb(255 255 255 / 0.04);
+  --ui-code-meta: #AEBCB5;
+  --ui-code-btn-bg: #16241F;
+  --ui-code-btn-hover: #1E322B;
+  --ui-code-btn-border: #4E635B;
+  --ui-code-btn-text: #F1F0EA;
+  --ui-code-copied-bg: #103A2B;
+  --ui-code-copied-fg: #6FE3B2;
+  --ui-tok-plain: #EBF2EE;
+  --ui-tok-keyword: #6FE3B2;
+  --ui-tok-command: #6FE3B2;
+  --ui-tok-string: #F5C76B;
+  --ui-tok-number: #93D5FF;
+  --ui-tok-flag: #93D5FF;
+  --ui-tok-operator: #F9A3AA;
+  --ui-tok-identifier: #C8B8FF;
+  --ui-tok-comment: #9EB3A9;
+  --ui-tok-punctuation: #D4DFDA;
+  --ui-tok-pill-bg: #1E322B;
+  --ui-tok-pill-border: #3A574D;
+  --ui-tok-pill-fg: #F9A3AA;
+
+  /* Architectural Plate Frame & Lightbox */
+  --ui-plate-mat: #F5F3EC;
+  --ui-plate-border: #D6D3C9;
+  --ui-drawer-scrim: rgb(10 19 16 / 0.6);
+  --ui-lightbox-backdrop: rgb(6 14 11 / 0.92);
+  --ui-lightbox-surface: #101B17;
+  --ui-lightbox-stage: #0C1311;
+  --ui-lightbox-border: #2A3833;
+  --ui-lightbox-text: #F1F0EA;
+  --ui-lightbox-muted: #AEBCB5;
+  --ui-lightbox-kicker: #6FE3B2;
+  --ui-lightbox-btn-bg: #1C2824;
+  --ui-lightbox-btn-hover: #2A3B35;
+  --ui-lightbox-btn-border: #5E6F69;
+  --ui-lightbox-focus: #56CFA0;
+
+  /* Hero banner surface (dark mineral scrim on malachite photo) */
+  --ui-hero-bg: #081A14;
+  --ui-hero-eyebrow: #9EE8C8;
+  --ui-hero-fg: #F7F6F2;
+  --ui-hero-muted: #D8E6DF;
+  --ui-hero-scrim-desktop: linear-gradient(
+    98deg,
+    rgb(6 19 14 / 0.93) 0%,
+    rgb(6 19 14 / 0.80) 50%,
+    rgb(6 19 14 / 0.34) 100%
+  );
+  --ui-hero-scrim-mobile: linear-gradient(
+    180deg,
+    rgb(6 19 14 / 0.56) 0%,
+    rgb(6 19 14 / 0.88) 46%,
+    rgb(6 19 14 / 0.95) 100%
+  );
+
+  /* Typography fallbacks (overridden by next/font/google CSS variables on <html>) */
+  --ui-font-display: var(--font-newsreader), "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --ui-font-sans: var(--font-ibm-plex-sans), "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ui-font-mono: var(--font-ibm-plex-mono), "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Spacing, radii, elevation, motion */
+  --ui-radius-sm: 0.25rem;
+  --ui-radius-md: 0.5rem;
+  --ui-radius-lg: 0.75rem;
+  --ui-shadow-sm: 0 1px 2px 0 rgb(24 32 29 / 0.04);
+  --ui-shadow-md: 0 12px 28px -14px rgb(16 27 23 / 0.16);
+  --ui-shadow-lg: 0 18px 40px -14px rgb(10 24 19 / 0.22);
+  --ui-duration-fast: 140ms;
+  --ui-duration-base: 280ms;
+  --ui-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="dark"] {
+  --ui-bg: oklch(17.9% 0.011 176);            /* #0C1311 — deep obsidian-mineral canvas */
+  --ui-surface: oklch(21.6% 0.014 172);       /* #131C19 — honed dark serpentinite panel */
+  --ui-surface-muted: oklch(26.4% 0.018 172); /* #1C2824 — layered mineral inset */
+  --ui-border: oklch(52.6% 0.022 172);        /* #5E6F69 — veined jade-gray edge */
+  --ui-border-subtle: oklch(32.6% 0.021 171); /* #2A3833 — hairline mineral rule */
+  --ui-text: oklch(95.4% 0.008 99);           /* #F1F0EA — warm museum limestone ivory */
+  --ui-text-muted: oklch(78.2% 0.018 165);    /* #AEBCB5 — frosted sage-limestone */
+  --ui-primary: oklch(77.3% 0.129 165);       /* #56CFA0 — luminous jade-malachite */
+  --ui-primary-hover: oklch(71.9% 0.134 163); /* #3DBE8C — vibrant malachite hover */
+  --ui-primary-fg: oklch(21.3% 0.035 165);    /* #071E15 — deep pine-obsidian ink */
+  --ui-primary-tint: oklch(28.1% 0.043 168);  /* #103025 — deep emerald active wash */
+  --ui-success: oklch(83.5% 0.128 164);       /* #6FE3B2 — verified / copied confirmation */
+  --ui-success-bg: oklch(25.4% 0.043 164);    /* #0A291D — nocturnal jade badge */
+  --ui-warning: oklch(85.2% 0.122 83);        /* #F5C76B — sunlit agate ochre */
+  --ui-warning-bg: oklch(25.1% 0.040 83);     /* #2B2009 — deep ochre badge */
+  --ui-danger: oklch(80.2% 0.102 14);         /* #F9A3AA — validation / error alert */
+  --ui-danger-bg: oklch(23.9% 0.053 15);      /* #341317 — dark garnet alert surface */
+  --ui-focus-ring: oklch(77.3% 0.129 165);    /* #56CFA0 — high-visibility focus ring */
+  --ui-accent-vein: oklch(77.4% 0.111 71);    /* #E2A962 — luminous ochre vein highlight */
+  --ui-code-bg: oklch(15.6% 0.011 173);       /* #080E0C — recessed obsidian formula slab */
+  --ui-code-text: oklch(96.1% 0.009 161);     /* #EDF4F0 — crisp formula ink */
+
+  --ui-viz-1: oklch(77.3% 0.129 165);
+  --ui-viz-2: oklch(77.4% 0.111 71);
+  --ui-viz-3: oklch(75.4% 0.139 233);
+  --ui-viz-4: oklch(78.5% 0.104 275);
+  --ui-viz-5: oklch(80.2% 0.102 14);
+  --ui-viz-6: oklch(78.2% 0.018 165);
+
+  --ui-shadow-sm: none;
+  --ui-shadow-md: 0 16px 36px -18px rgb(0 0 0 / 0.55);
+  --ui-shadow-lg: 0 22px 48px -18px rgb(0 0 0 / 0.65);
+}
+
+@theme inline {
+  --color-bg: var(--ui-bg);
+  --color-surface: var(--ui-surface);
+  --color-surface-muted: var(--ui-surface-muted);
+  --color-border: var(--ui-border);
+  --color-border-subtle: var(--ui-border-subtle);
+  --color-ink: var(--ui-text);
+  --color-ink-muted: var(--ui-text-muted);
+  --color-primary: var(--ui-primary);
+  --color-primary-hover: var(--ui-primary-hover);
+  --color-primary-fg: var(--ui-primary-fg);
+  --color-primary-tint: var(--ui-primary-tint);
+  --color-accent-vein: var(--ui-accent-vein);
+  --color-code-bg: var(--ui-code-bg);
+  --color-code-text: var(--ui-code-text);
+  --color-code-border: var(--ui-code-border);
+  --color-code-toolbar: var(--ui-code-toolbar);
+  --color-code-meta: var(--ui-code-meta);
+  --color-code-btn-bg: var(--ui-code-btn-bg);
+  --color-code-btn-hover: var(--ui-code-btn-hover);
+  --color-code-btn-border: var(--ui-code-btn-border);
+  --color-code-btn-text: var(--ui-code-btn-text);
+  --color-code-copied-bg: var(--ui-code-copied-bg);
+  --color-code-copied-fg: var(--ui-code-copied-fg);
+  --color-success: var(--ui-success);
+  --color-success-bg: var(--ui-success-bg);
+  --color-warning: var(--ui-warning);
+  --color-warning-bg: var(--ui-warning-bg);
+  --color-danger: var(--ui-danger);
+  --color-danger-bg: var(--ui-danger-bg);
+  --color-focus-ring: var(--ui-focus-ring);
+  --color-plate-mat: var(--ui-plate-mat);
+  --color-plate-border: var(--ui-plate-border);
+  --color-drawer-scrim: var(--ui-drawer-scrim);
+  --color-lightbox-backdrop: var(--ui-lightbox-backdrop);
+  --color-lightbox-surface: var(--ui-lightbox-surface);
+  --color-lightbox-stage: var(--ui-lightbox-stage);
+  --color-lightbox-border: var(--ui-lightbox-border);
+  --color-lightbox-text: var(--ui-lightbox-text);
+  --color-lightbox-muted: var(--ui-lightbox-muted);
+  --color-lightbox-kicker: var(--ui-lightbox-kicker);
+  --color-lightbox-btn-bg: var(--ui-lightbox-btn-bg);
+  --color-lightbox-btn-hover: var(--ui-lightbox-btn-hover);
+  --color-lightbox-btn-border: var(--ui-lightbox-btn-border);
+  --color-hero-bg: var(--ui-hero-bg);
+  --color-hero-eyebrow: var(--ui-hero-eyebrow);
+  --color-hero-fg: var(--ui-hero-fg);
+  --color-hero-muted: var(--ui-hero-muted);
+  --font-display: var(--ui-font-display);
+  --font-sans: var(--ui-font-sans);
+  --font-mono: var(--ui-font-mono);
+  --radius-sm: var(--ui-radius-sm);
+  --radius-md: var(--ui-radius-md);
+  --radius-lg: var(--ui-radius-lg);
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    background-color: var(--ui-bg);
+    color: var(--ui-text);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--ui-bg);
+    color: var(--ui-text);
+    font-family: var(--ui-font-sans);
+    line-height: 1.6;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    transition:
+      background-color 200ms var(--ui-ease-standard),
+      color 200ms var(--ui-ease-standard);
+  }
+
+  body.lightbox-open {
+    overflow: hidden;
+  }
+
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-results-button,
+  input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--ui-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.skip-link:focus-visible {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 80;
+  width: auto;
+  height: auto;
+  margin: 0;
+  clip: auto;
+  clip-path: none;
+  white-space: normal;
+  padding: 0.625rem 1rem;
+  border-radius: var(--ui-radius-sm);
+  background-color: var(--ui-primary);
+  color: var(--ui-primary-fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.hero-scrim {
+  background: var(--ui-hero-scrim-desktop);
+}
+
+@media (max-width: 767px) {
+  .hero-scrim {
+    background: var(--ui-hero-scrim-mobile);
+  }
+}
+
+/* Syntax token colors for <CodeBlock> (pure escaped JSX token spans) */
+.tok-plain {
+  color: var(--ui-tok-plain);
+}
+.tok-keyword,
+.tok-command {
+  color: var(--ui-tok-keyword);
+  font-weight: 600;
+}
+.tok-string {
+  color: var(--ui-tok-string);
+}
+.tok-number,
+.tok-flag {
+  color: var(--ui-tok-number);
+}
+.tok-operator {
+  color: var(--ui-tok-operator);
+  font-weight: 600;
+}
+.tok-identifier {
+  color: var(--ui-tok-identifier);
+}
+.tok-comment {
+  color: var(--ui-tok-comment);
+}
+.tok-punctuation {
+  color: var(--ui-tok-punctuation);
+}
+.tok-pill {
+  display: inline-block;
+  padding: 0 0.375rem;
+  margin: 0 0.0625rem;
+  border-radius: var(--ui-radius-sm);
+  background-color: var(--ui-tok-pill-bg);
+  border: 1px solid var(--ui-tok-pill-border);
+  color: var(--ui-tok-pill-fg);
+  font-weight: 600;
+}
+
+.lightbox-focus:focus-visible {
+  outline: 3px solid var(--ui-lightbox-focus);
+  outline-offset: 2px;
+}
+
+.editorial-shadow-sm {
+  box-shadow: var(--ui-shadow-sm);
+}
+
+.editorial-shadow-md {
+  box-shadow: var(--ui-shadow-md);
+}
+
+.editorial-shadow-lg {
+  box-shadow: var(--ui-shadow-lg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
